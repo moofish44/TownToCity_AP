@@ -33,4 +33,4 @@ An unofficial Archipelago multiworld integration for Town to City.
 
 ## Disclaimer
 
-This is an unofficial fan project and is not affiliated with the developers of Town to City, developed by Galaxy Grove, or Archipelago.
+This is an unofficial fan project and is not affiliated with Town to City, developed by Galaxy Grove, or Archipelago.
