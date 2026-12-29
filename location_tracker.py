@@ -2,7 +2,8 @@
 # Requires a local TrackerTest.zip campaign archive.
 # Check reporting is simulated; no AP connection yet.
 
-from zipfile import ZipFile
+import os
+from pathlib import Path
 from ttc_save_tools import meta_member, campaign_properties, get_collection
 import time
 
@@ -17,9 +18,13 @@ quest_locations = {
 
 sent_checks = set()
 
+save_path = Path(os.environ["LOCALAPPDATA"]) / (
+    "TownToCity/Saved/SaveGames/"
+    "TownToCityCampaignSave/Campaign1/Campaign1/Meta.sav"
+)
 def scan_locations():
-    with ZipFile("TrackerTest.zip") as archive:
-        data = archive.read(meta_member(archive))
+    with open(save_path, "rb") as save:
+        data = save.read()
 
     _, _, props = campaign_properties(data)
 
