@@ -14,6 +14,7 @@ quest_locations = {
     "Default__DOQuest_PetRock2_C": "Pet Rock 2",
     "Default__DOQuest_PetRock3_C": "Pet Rock 3",
     "Default__DOQuest_ReadingSpot1_C": "Reading Spot 1",
+    "Default__DOQuest_BuyBaguette_C": "Buy Baguette",
     "FakePotatoQuest": "The Potato of Legend"
 }
 
@@ -21,7 +22,7 @@ sent_checks = set()
 
 save_path = Path(os.environ["LOCALAPPDATA"]) / (
     "TownToCity/Saved/SaveGames/"
-    "TownToCityCampaignSave/Campaign1/Meta.sav"
+    "TownToCityTempSave/Meta.sav"
 )
 
 def scan_locations():
@@ -45,5 +46,9 @@ def scan_locations():
 
 if __name__ == "__main__":
     while True:
-        scan_locations()
+        try:
+            scan_locations()
+        except (OSError, ValueError) as error:
+            print("Unable to read save:", error)
+        
         time.sleep(5)
