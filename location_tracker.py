@@ -9,6 +9,7 @@ import time
 
 quest_locations = {
     "Default__DOQuest_PlayingCupid1_C": "Playing Cupid 1",
+    "Default__DOQuest_PlayingCupid2_C": "Playing Cupid 2",
     "Default__DOQuest_PetRock1_C": "Pet Rock 1",
     "Default__DOQuest_PetRock2_C": "Pet Rock 2",
     "Default__DOQuest_PetRock3_C": "Pet Rock 3",
@@ -20,8 +21,9 @@ sent_checks = set()
 
 save_path = Path(os.environ["LOCALAPPDATA"]) / (
     "TownToCity/Saved/SaveGames/"
-    "TownToCityCampaignSave/Campaign1/Campaign1/Meta.sav"
+    "TownToCityCampaignSave/Campaign1/Meta.sav"
 )
+
 def scan_locations():
     with open(save_path, "rb") as save:
         data = save.read()
