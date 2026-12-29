@@ -1,0 +1,26 @@
+# Game saves and test archives
+*.sav
+*.zip
+
+# Python generated files
+__pycache__/
+*.pyc
+
+# Python virtual environments
+.venv/
+venv/
+
+# Local configuration and credentials
+.env
+.env.*
+config.local.json
+
+# Editor settings
+.vscode/
+
+# Logs
+*.log
+
+# Windows generated files
+Thumbs.db
+Desktop.ini
