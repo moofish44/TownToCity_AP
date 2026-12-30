@@ -25,6 +25,22 @@ save_path = Path(os.environ["LOCALAPPDATA"]) / (
     "TownToCityTempSave/Meta.sav"
 )
 
+def get_completed_locations():
+    with open(save_path, "rb") as save:
+        data = save.read()
+
+    _, _, props = campaign_properties(data)
+
+    quests = get_collection(props, "totalCompletedQuests")
+
+    completed_locations = set()
+
+    for quest in quest_locations:
+        if quest in quests:
+            completed_locations.add(quest_locations[quest])
+
+    return completed_locations
+
 def scan_locations():
     with open(save_path, "rb") as save:
         data = save.read()
