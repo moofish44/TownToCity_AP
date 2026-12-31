@@ -2,10 +2,16 @@ import asyncio
 import websockets
 import json
 from location_tracker import get_completed_locations
+from pathlib import Path
+from ttc_save_tools import make_archive
 
 item_names = {
     900000: "Covered Picnic Table",
     900001: "Test Filler"
+}
+
+building_items = {
+    900000: "DABuilding_PicnicclothTable"
 }
 
 location_ids = {
@@ -110,6 +116,18 @@ async def connect():
 
                         if item_index not in processed_items:
                             print("New item:", item_index, item_names[item_id])
+
+                            if item_id in building_items:
+                                building = building_items[item_id]
+                                print("Building to unlock:", building)
+
+                                make_archive(
+                                    Path("TownToCity_AP_Lock_Test.zip"),
+                                    Path("AP_Reward_Test.zip"),
+                                    building,
+                                    True
+                                )
+
                             processed_items.add(item_index)
                         else:
                             print("Already processed:", item_index)
