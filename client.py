@@ -18,13 +18,41 @@ location_ids = {
     "Buy Baguette": 910006
 }
 
+async def scan_loop(checked_locations, valid_locations, websocket):
+    while True:
+        try:
+            completed_locations = get_completed_locations()
+            completed_ids = []
+
+            for location in completed_locations:
+                completed_ids.append(location_ids[location])
+
+            new_checks = []
+
+            for location_id in completed_ids:
+                if location_id in valid_locations and location_id not in checked_locations:
+                    new_checks.append(location_id)
+
+            print("New checks detected:", new_checks)
+
+            if new_checks:
+                check_packet = {
+                    "cmd": "LocationChecks",
+                    "locations": new_checks
+                }
+
+                await websocket.send(json.dumps([check_packet]))
+                print("Sent locations:", new_checks)
+
+        except (OSError, ValueError) as error:
+            print("Unable to read save:", error)
+
+        await asyncio.sleep(5)
+
 async def connect():
     processed_items = set()
-    completed_locations = get_completed_locations()
-    completed_ids = []
-
-    for location in completed_locations:
-        completed_ids.append(location_ids[location])
+    checked_locations = set()
+    valid_locations = set()
 
     async with websockets.connect("ws://localhost:38281") as websocket:
         print("Connected to Archipelago!")
@@ -62,23 +90,14 @@ async def connect():
 
             for packet in packets:
                 if packet["cmd"] == "Connected":
-                    missing_locations = packet["missing_locations"]
-                    new_checks = []
+                    checked_locations.update(packet["checked_locations"])
+                    valid_locations.update(packet["checked_locations"])
+                    valid_locations.update(packet["missing_locations"])
 
-                    for location_id in completed_ids:
-                        if location_id in missing_locations:
-                            new_checks.append(location_id)
+                    print("Valid locations:", valid_locations)
+                    
+                    asyncio.create_task(scan_loop(checked_locations, valid_locations, websocket))
 
-                    print("New checks to send:", new_checks)
-
-                    if new_checks:
-                        check_packet = {
-                            "cmd": "LocationChecks",
-                            "locations": new_checks
-                        }
-
-                        await websocket.send(json.dumps([check_packet]))
-                        print("Reported Locations:", new_checks)
 
                 elif packet["cmd"] == "ReceivedItems":
                     print("Items Received!")
@@ -96,6 +115,11 @@ async def connect():
                             print("Already processed:", item_index)
 
                         item_index += 1
+
+                elif packet["cmd"] == "RoomUpdate":
+                    if "checked_locations" in packet:
+                        checked_locations.update(packet["checked_locations"])
+                        print("Server confirmed checks updated!")
 
                 else:
                     print(packet)
