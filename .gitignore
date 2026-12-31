@@ -24,3 +24,6 @@ config.local.json
 # Windows generated files
 Thumbs.db
 Desktop.ini
+state_test*.json
+received_*.json
+received_*.tmp

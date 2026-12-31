@@ -3,7 +3,7 @@ import websockets
 import json
 from location_tracker import get_completed_locations
 from pathlib import Path
-from ttc_save_tools import make_archive
+from state_manager import load_state, save_state
 
 item_names = {
     900000: "Covered Picnic Table",
@@ -67,8 +67,9 @@ async def connect():
         packets = json.loads(message)
 
         for packet in packets:
-            print(packet["cmd"])
-            print(packet["seed_name"])
+            if packet["cmd"] == "RoomInfo":
+                seed_name = packet["seed_name"]
+                print("Seed:", seed_name)
         
         connect_packet = {
             "cmd": "Connect",
@@ -96,6 +97,18 @@ async def connect():
 
             for packet in packets:
                 if packet["cmd"] == "Connected":
+                    team = packet["team"]
+                    slot = packet["slot"]
+
+                    print("Team:", team)
+                    print ("Slot:", slot)
+
+                    state_path = Path(f"received_{seed_name}_{team}_{slot}.json")
+                    print("State file:", state_path)
+
+                    processed_items = load_state(state_path)
+                    print("Previously recorded items:", processed_items)
+
                     checked_locations.update(packet["checked_locations"])
                     valid_locations.update(packet["checked_locations"])
                     valid_locations.update(packet["missing_locations"])
@@ -121,14 +134,8 @@ async def connect():
                                 building = building_items[item_id]
                                 print("Building to unlock:", building)
 
-                                make_archive(
-                                    Path("TownToCity_AP_Lock_Test.zip"),
-                                    Path("AP_Reward_Test.zip"),
-                                    building,
-                                    True
-                                )
-
                             processed_items.add(item_index)
+                            save_state(state_path, processed_items)
                         else:
                             print("Already processed:", item_index)
 
