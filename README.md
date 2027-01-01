@@ -6,9 +6,13 @@ An unofficial Archipelago multiworld integration for Town to City, bringing rand
 
 **Working proof of concept — not yet ready for public gameplay.**
 
-The core communication pipeline between Town to City and Archipelago has been successfully demonstrated. The client can automatically detect completed mayor quests during gameplay, report locations to an Archipelago server, receive randomized items, and apply building unlocks through offline save modification.
+The core communication pipeline between Town to City and Archipelago has been successfully demonstrated. The client can automatically detect completed mayor quests during gameplay, report locations to an Archipelago server, receive randomized items, and persistently track received rewards.
 
-Development is currently focused on reliability, save protection, and live game integration.
+Live building unlocks have been successfully demonstrated through UE4SS, allowing buildings to become available during gameplay without restarting the game or manually modifying save files. These unlocks persist through normal game saves and subsequent game restarts.
+
+Bidirectional communication between the Python client and Lua runtime mod has also been successfully demonstrated.
+
+Development is currently focused on connecting these systems to enable safe, automatic in-game reward delivery.
 
 ## Planned Features
 
@@ -34,6 +38,9 @@ Development is currently focused on reliability, save protection, and live game 
 - [x] Automatic save scanning
 - [x] Dynamic progression detection
 - [x] Automatic detection through game autosaves
+- [x] Persistent campaign identity markers
+- [x] Campaign registration and identity validation
+- [x] Building reward reconciliation
 
 ### Archipelago Integration
 
@@ -46,10 +53,29 @@ Development is currently focused on reliability, save protection, and live game 
 - [x] Session-based duplicate item detection
 - [x] Item application through offline save modification
 - [x] Successful in-game verification of an Archipelago building reward
-- [ ] Persistent item tracking
-- [ ] Campaign identification and validation
-- [ ] Live item application
+- [x] Persistent item reception tracking
+- [x] Campaign identity validation during location scanning
+- [x] Detection of missing building rewards
+- [ ] Automatic live item application
 - [ ] Full multiworld compatibility testing
+
+### Live Game Integration
+
+- [x] UE4SS integration
+- [x] Custom Lua runtime mod
+- [x] Runtime campaign manager discovery
+- [x] Runtime building asset discovery
+- [x] Runtime building unlock state detection
+- [x] Successful live building unlocks
+- [x] Runtime unlock persistence through normal game saves
+- [x] Python-to-Lua communication
+- [x] Lua-to-Python communication
+- [ ] Structured reward communication protocol
+- [ ] Runtime campaign identity validation
+- [ ] Automatic runtime reward delivery
+- [ ] Reward application acknowledgements
+- [ ] Duplicate reward application prevention
+- [ ] Prevention of unauthorized vanilla progression unlocks
 
 ### Gameplay and Release
 
@@ -65,6 +91,8 @@ Development is currently focused on reliability, save protection, and live game 
 
 ## Verified Proof of Concept
 
+### Archipelago Communication and Offline Reward Delivery
+
 The following workflow has been successfully demonstrated:
 
 1. Complete a mayor quest in Town to City.
@@ -74,15 +102,42 @@ The following workflow has been successfully demonstrated:
 5. Apply a received building unlock to a copied campaign save.
 6. Load the modified campaign and successfully place the unlocked building.
 
+### Live Game Integration
+
+The following workflow has been independently demonstrated:
+
+1. Access the active campaign manager through UE4SS.
+2. Locate a building's in-game data asset.
+3. Read the building's current unlock state.
+4. Unlock the building while the game is running.
+5. Successfully place the newly unlocked building without restarting the game.
+6. Save and restart the game.
+7. Verify that the building remains unlocked and previously placed buildings remain intact.
+
+### Python and Lua Communication
+
+Bidirectional communication has been successfully demonstrated:
+
+1. Python creates a message in a dedicated local communication directory.
+2. The Lua runtime mod reads the message.
+3. Lua writes a response.
+4. Python successfully reads the response.
+
+This communication bridge will serve as the foundation for automatic runtime reward delivery.
+
 ## Current Limitations
 
-- Item application currently requires offline save modification and campaign reloading.
+- Live building unlocks are currently triggered manually through an experimental runtime keybind.
+- Automatic delivery of Archipelago rewards through the Lua runtime mod is not yet implemented.
+- Runtime campaign identity validation and comprehensive campaign safety protections are still under development.
+- Persistent item tracking currently records item reception rather than confirmed in-game application.
+- The communication bridge currently uses experimental text messages rather than a complete reward delivery protocol.
 - Save parsing has been tested against the observed Unreal Engine 5.7.4 save format.
 - The APWorld currently contains a small experimental location and item pool.
-- Persistent reward tracking and campaign validation are still under development.
+- Vanilla progression restrictions and randomized progression logic are not yet implemented.
 - The current implementation is intended for development and testing only.
 
-**Do not use experimental save modification tools on important campaigns without backups.**
+**Do not use experimental save modification or runtime manipulation tools on important campaigns without backups.**
 
 ## AI Assistance Disclosure
 
