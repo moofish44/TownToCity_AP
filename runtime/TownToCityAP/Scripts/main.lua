@@ -39,3 +39,31 @@ RegisterKeyBind(Key.F6, function()
         end
     end)
 end)
+
+RegisterKeyBind(Key.F7, function()
+    local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownTOCityAP/"
+    local message_path = bridge_path .. "message.txt"
+
+    local file = io.open(message_path, "r")
+
+    if file then
+        local message = file:read("*a")
+        file:close()
+    
+        print("[TTC AP] Message received: " .. message .. "\n")
+
+        local response_path = bridge_path .. "response.txt"
+        local response_file = io.open(response_path, "w")
+
+        if response_file then
+            response_file:write("Potato delivery confirmed!")
+            response_file:close()
+
+            print ("[TTC AP] Response sent!\n")
+        else
+            print("[TTC AP] Unable to write response. \n")
+        end
+    else
+        print("[TTC AP] No message found.\n")
+    end
+end)
