@@ -6,6 +6,7 @@ from campaign_identity import(load_campaign_identity, verify_campaign_identity)
 from location_tracker import get_completed_locations
 from pathlib import Path
 from state_manager import load_state, save_state
+from reward_manager import get_unlocked_buildings, get_missing_buildings
 
 
 save_root = Path(os.environ["LOCALAPPDATA"]) / (
@@ -41,18 +42,25 @@ location_ids = {
     "Buy Baguette": 910006
 }
 
-async def scan_loop(checked_locations, valid_locations, websocket, expected_identity):
+async def scan_loop(checked_locations, valid_locations, websocket, expected_identity, entitled_buildings):
     while True:
         try:
-            active_identity = load_campaign_identity(active_marker)
-
-            verify_campaign_identity(active_identity, expected_identity)
-
             completed_locations = get_completed_locations()
 
+            unlocked_buildings = get_unlocked_buildings(
+                active_marker.parent / "Meta.sav"
+            )
+
             active_identity = load_campaign_identity(active_marker)
 
             verify_campaign_identity(active_identity, expected_identity)
+
+            missing_buildings = get_missing_buildings(
+                entitled_buildings, unlocked_buildings
+            )
+
+            if missing_buildings:
+                print("Pending building rewards:", missing_buildings)
 
             completed_ids = []
 
@@ -85,6 +93,7 @@ async def connect():
     processed_items = set()
     checked_locations = set()
     valid_locations = set()
+    entitled_buildings = set()
 
     expected_identity = load_campaign_identity(registered_marker)
     print("Registered campaign:", expected_identity["campaign_id"])
@@ -160,7 +169,8 @@ async def connect():
                             checked_locations,
                             valid_locations,
                             websocket,
-                            expected_identity
+                            expected_identity,
+                            entitled_buildings
                         )
                     )
 
@@ -173,6 +183,10 @@ async def connect():
 
                     for item in packet["items"]:
                         item_id = item["item"]
+
+                        if item_id in building_items:
+                            building = building_items[item_id]
+                            entitled_buildings.add(building)
 
                         if item_index not in processed_items:
                             print("New item:", item_index, item_names[item_id])
@@ -187,6 +201,8 @@ async def connect():
                             print("Already processed:", item_index)
 
                         item_index += 1
+
+                    print("Entitled buildings:", entitled_buildings)
 
                 elif packet["cmd"] == "RoomUpdate":
                     if "checked_locations" in packet:
