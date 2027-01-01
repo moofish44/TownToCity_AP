@@ -1,9 +1,26 @@
 import asyncio
 import websockets
 import json
+import os
+from campaign_identity import(load_campaign_identity, verify_campaign_identity)
 from location_tracker import get_completed_locations
 from pathlib import Path
 from state_manager import load_state, save_state
+
+
+save_root = Path(os.environ["LOCALAPPDATA"]) / (
+    "TownToCity/Saved/SaveGames"
+)
+
+registered_marker = (
+    save_root / "TownToCityCampaignSave"
+    / "Campaign 1" / "ap_campaign_identity.json"
+)
+
+active_marker = (
+    save_root / "TownToCityTempSave"
+    / "ap_campaign_identity.json"
+)
 
 item_names = {
     900000: "Covered Picnic Table",
@@ -24,10 +41,19 @@ location_ids = {
     "Buy Baguette": 910006
 }
 
-async def scan_loop(checked_locations, valid_locations, websocket):
+async def scan_loop(checked_locations, valid_locations, websocket, expected_identity):
     while True:
         try:
+            active_identity = load_campaign_identity(active_marker)
+
+            verify_campaign_identity(active_identity, expected_identity)
+
             completed_locations = get_completed_locations()
+
+            active_identity = load_campaign_identity(active_marker)
+
+            verify_campaign_identity(active_identity, expected_identity)
+
             completed_ids = []
 
             for location in completed_locations:
@@ -59,6 +85,9 @@ async def connect():
     processed_items = set()
     checked_locations = set()
     valid_locations = set()
+
+    expected_identity = load_campaign_identity(registered_marker)
+    print("Registered campaign:", expected_identity["campaign_id"])
 
     async with websockets.connect("ws://localhost:38281") as websocket:
         print("Connected to Archipelago!")
@@ -100,6 +129,17 @@ async def connect():
                     team = packet["team"]
                     slot = packet["slot"]
 
+                    if expected_identity["seed_name"] != seed_name:
+                        raise ValueError("Campaign belongs to a different seed.")
+
+                    if expected_identity["team"] != team:
+                        raise ValueError("Campaign belongs to a different team.")
+
+                    if expected_identity["slot"] != slot:
+                        raise ValueError("Campaign belongs to a different slot.")
+
+                    print("Campaign registration verified!")
+
                     print("Team:", team)
                     print ("Slot:", slot)
 
@@ -115,7 +155,14 @@ async def connect():
 
                     print("Valid locations:", valid_locations)
                     
-                    asyncio.create_task(scan_loop(checked_locations, valid_locations, websocket))
+                    asyncio.create_task(
+                        scan_loop(
+                            checked_locations,
+                            valid_locations,
+                            websocket,
+                            expected_identity
+                        )
+                    )
 
 
                 elif packet["cmd"] == "ReceivedItems":

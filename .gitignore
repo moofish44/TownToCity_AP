@@ -27,3 +27,7 @@ Desktop.ini
 state_test*.json
 received_*.json
 received_*.tmp
+identity_test.json
+corrupted_potato.json
+ap_campaign_identity.json
+config.local.json
