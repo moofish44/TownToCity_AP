@@ -1,68 +1,189 @@
-print("[TownTOCityAP] Potato runtime initialized!")
+
+print("[TownToCityAP] Potato runtime initialized!\n")
+
+local building_assets = {
+    ["DABuilding_PicnicclothTable"] = "/Game/GameData/Buildings/Beautification/DABuilding_PicnicclothTable.DABuilding_PicnicclothTable"
+}
+
+local function find_building(building_id)
+    local asset_path = building_assets[building_id]
+
+    if asset_path == nil then
+        return nil
+    end
+
+    local building = StaticFindObject(asset_path)
+
+    if building and building:IsValid() then
+        return building
+    end
+
+    return nil
+end
+
+local function get_active_manager()
+    local manager = FindFirstOf("CampaignManager")
+
+    if not manager or not manager:IsValid() then
+        return nil
+    end
+
+    local active_manager = manager:GET()
+
+    if active_manager and active_manager:IsValid() then
+        return active_manager
+    end
+
+    return nil
+end
+
+local function verify_campaign(campaign_id)
+    if not campaign_id or campaign_id == "" then
+        return false
+    end
+
+    local active_marker_path = os.getenv("LOCALAPPDATA") ..
+        "/TownToCity/Saved/SaveGames/" ..
+        "TownToCityTempSave/ap_campaign_identity.json"
+
+    local marker_file = io.open(active_marker_path, "r")
+
+    if not marker_file then
+        print("[TTC AP] Active campaign passport not found.\n")
+        return false
+    end
+
+    local marker_contents = marker_file:read("*a")
+    marker_file:close()
+
+    local active_campaign_id = marker_contents:match('"campaign_id"%s*:%s*"([^"]+)"')
+
+    if active_campaign_id ~= campaign_id then
+        print("[TTC AP] Campaign identity mismatch.\n")
+        return false
+    end
+
+    return true
+end
+
+local function send_response(message)
+    local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownToCityAP/"
+    local response_path = bridge_path .. "response.txt"
+    local response_file = io.open(response_path, "w")
+
+    if not response_file then
+        print("[TTC AP] Unable to write response.\n")
+        return false
+    end
+
+    response_file:write(message)
+    response_file:close()
+
+    print("[TTC AP] Response sent: " .. message .. "\n")
+
+    return true
+end
+
+local function inspect_building_reward(building_id)
+    local manager = get_active_manager()
+    local building = find_building(building_id)
+
+    if not manager or not building then
+        print("[TTC AP] Manager or building not found.\n")
+        return "LOOKUP_FAILED"
+    end
+
+    local state = manager:getBuildingUnlockState(building)
+
+    if state == 3 then
+        print("[TTC AP] Reward already unlocked.\n")
+        return "ALREADY_UNLOCKED"
+    else
+        print("[TTC AP] Reward requires unlock.\n")
+        return "UNLOCK_REQUIRED"
+    end
+end
 
 RegisterKeyBind(Key.F6, function()
     ExecuteInGameThread(function()
-        local manager = FindFirstOf("CampaignManager")
-    
-        if manager and manager:IsValid() then
-            print("[TTC AP] CampaignManager found!\n")
-            print(manager:GetFullName() .. "\n")
+        local manager = get_active_manager()
+        local building = find_building("DABuilding_PicnicclothTable")
 
-            local active_manager = manager:GET()
-
-            if active_manager and active_manager:IsValid() then
-                print("[TTC AP] Active manager: " .. active_manager:GetFullName() .. "\n")
-            else
-                print("[TTC AP] Active manager not found.\n")
-            end
-
-            local building = StaticFindObject("/Game/GameData/Buildings/Beautification/DABuilding_PicnicclothTable.DABuilding_PicnicclothTable")
-
-            if active_manager and active_manager:IsValid() and building and building:IsValid() then
-                print("[TTC AP] Building found!\n")
-                print(building:GetFullName() .. "\n")
-                local state = active_manager:getBuildingUnlockState(building)
-                print("[TTC AP] Building unlock state: " .. tostring(state) .. "\n")
-                if state == 0 then
-                    print("[TTC AP] Attempting building unlock...\n")
-
-                    active_manager:setBuildingUnlockStateInCampaign(building, 3)
-
-                    local new_state = active_manager:getBuildingUnlockState(building)
-                    print("[TTC AP] New unlock state: " .. tostring(new_state) .. "\n")
-                end
-            else
-                print("[TTC AP] Building not found. \n")
-            end
-        else
-            print("[TTC AP] CampaignManager not found.\n")
+        if not manager or not building then
+            print("[TTC AP] Manager or building not found.\n")
+            return
         end
+
+        local state = manager:getBuildingUnlockState(building)
+
+        print("[TTC AP] Building unlock state: " .. tostring(state) .. "\n")
     end)
 end)
 
 RegisterKeyBind(Key.F7, function()
-    local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownTOCityAP/"
+    local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownToCityAP/"
     local message_path = bridge_path .. "message.txt"
 
     local file = io.open(message_path, "r")
 
     if file then
-        local message = file:read("*a")
+        local action = file:read("*l")
+        local item_id = file:read("*l")
+        local building = file:read("*l")
+        local campaign_id = file:read("*l")
         file:close()
-    
-        print("[TTC AP] Message received: " .. message .. "\n")
 
-        local response_path = bridge_path .. "response.txt"
-        local response_file = io.open(response_path, "w")
-
-        if response_file then
-            response_file:write("Potato delivery confirmed!")
-            response_file:close()
-
-            print ("[TTC AP] Response sent!\n")
-        else
-            print("[TTC AP] Unable to write response. \n")
+        if action ~= "GRANT_BUILDING" then
+            print("[TTC AP] Invalid action.\n")
+            return
         end
+
+        local building_items = {
+            [900000] = "DABuilding_PicnicclothTable"
+        }
+
+        item_id = tonumber(item_id)
+
+        if item_id == nil then
+            print("[TTC AP] Invalid item ID.\n")
+            return
+        end
+
+        if building_items[item_id] == nil or building_items[item_id] ~= building then
+            print("[TTC AP] Invalid building reward.\n")
+            return
+        end
+
+        if not verify_campaign(campaign_id) then
+            return
+        end
+
+        print("[TTC AP] Campaign identity verified!\n")
+
+        print("[TTC AP] Action: " .. tostring(action) .. "\n")
+        print("[TTC AP] Item ID: " .. tostring(item_id) .. "\n")
+        print("[TTC AP] Building: " .. tostring(building) .. "\n")
+        print("[TTC AP] Campaign ID: " .. tostring(campaign_id) .. "\n")
+
+        ExecuteInGameThread(function()
+            if not verify_campaign(campaign_id) then
+                send_response("CAMPAIGN_MISMATCH")
+                return
+            end
+
+            local manager = get_active_manager()
+
+            if not manager or not manager:isCurrentlyInLevel() then
+                print("[TTC AP] No active town loaded.\n")
+                send_response("NO_ACTIVE_TOWN")
+                return
+            end
+
+            print("[TTC AP] Runtime safety checks passed.\n")
+
+            local result = inspect_building_reward(building)
+            send_response(result)
+        end)
     else
         print("[TTC AP] No message found.\n")
     end
