@@ -1,5 +1,5 @@
-
 print("[TownToCityAP] Potato runtime initialized!\n")
+local processing_request = false
 
 local building_assets = {
     ["DABuilding_PicnicclothTable"] = "/Game/GameData/Buildings/Beautification/DABuilding_PicnicclothTable.DABuilding_PicnicclothTable"
@@ -164,6 +164,11 @@ RegisterKeyBind(Key.F6, function()
 end)
 
 RegisterKeyBind(Key.F7, function()
+    if processing_request then
+        print("[TTC AP] Delivery already in progress.\n")
+        return
+    end
+
     local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownToCityAP/"
     local message_path = bridge_path .. "message.txt"
 
@@ -220,25 +225,40 @@ RegisterKeyBind(Key.F7, function()
         print("[TTC AP] Campaign ID: " .. tostring(campaign_id) .. "\n")
         print("[TTC AP] Request ID: " .. request_id .. "\n")
 
-        ExecuteInGameThread(function()
-            if not verify_campaign(campaign_id) then
-                send_response("CAMPAIGN_MISMATCH", request_id)
-                return
+        processing_request = true
+
+        local scheduled, schedule_err = pcall(ExecuteInGameThread, function()
+            local success, err = pcall(function()
+                if not verify_campaign(campaign_id) then
+                    send_response("CAMPAIGN_MISMATCH", request_id)
+                    return
+                end
+
+                local manager = get_active_manager()
+
+                if not manager or not manager:isCurrentlyInLevel() then
+                    print("[TTC AP] No active town loaded.\n")
+                    send_response("NO_ACTIVE_TOWN", request_id)
+                    return
+                end
+
+                print("[TTC AP] Runtime safety checks passed.\n")
+
+                local result = apply_building_reward(building, campaign_id)
+                send_response(result, request_id)
+            end)
+
+            processing_request = false
+
+            if not success then
+                print("[TTC AP] Delivery error: " .. tostring(err) .. "\n")
             end
-
-            local manager = get_active_manager()
-
-            if not manager or not manager:isCurrentlyInLevel() then
-                print("[TTC AP] No active town loaded.\n")
-                send_response("NO_ACTIVE_TOWN", request_id)
-                return
-            end
-
-            print("[TTC AP] Runtime safety checks passed.\n")
-
-            local result = apply_building_reward(building, campaign_id)
-            send_response(result, request_id)
         end)
+
+        if not scheduled then
+            processing_request = false
+            print("[TTC AP] Scheduling error: " .. tostring(schedule_err) .. "\n")
+        end
     else
         print("[TTC AP] No message found.\n")
     end
