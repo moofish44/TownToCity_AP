@@ -66,22 +66,43 @@ local function verify_campaign(campaign_id)
     return true
 end
 
-local function send_response(message)
+local function send_response(message, request_id)
     local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownToCityAP/"
-    local response_path = bridge_path .. "response.txt"
-    local response_file = io.open(response_path, "w")
+    local response_path = bridge_path .. "response_" .. request_id .. ".txt"
+    local temp_path = bridge_path .. "response_" .. request_id .. ".tmp"
+    local response_file = io.open(temp_path, "w")
 
     if not response_file then
         print("[TTC AP] Unable to write response.\n")
         return false
     end
 
-    response_file:write(message)
+    response_file:write(request_id .. "\n" .. message)
     response_file:close()
+    local success, err = os.rename(temp_path, response_path)
+
+    if not success then
+        print("[TTC AP] Response replacement failed: " .. tostring(err) .. "\n")
+        return false
+    end
 
     print("[TTC AP] Response sent: " .. message .. "\n")
 
     return true
+end
+
+local function response_exists(request_id)
+    local bridge_path = os.getenv("LOCALAPPDATA") .. "/TownToCityAP/"
+    local response_path = bridge_path .. "response_" .. request_id .. ".txt"
+
+    local file = io.open(response_path, "r")
+
+    if file then
+        file:close()
+        return true
+    end
+
+    return false
 end
 
 local function apply_building_reward(building_id, campaign_id)
@@ -153,7 +174,18 @@ RegisterKeyBind(Key.F7, function()
         local item_id = file:read("*l")
         local building = file:read("*l")
         local campaign_id = file:read("*l")
+        local request_id = file:read("*l")
         file:close()
+
+        if not request_id or #request_id ~= 36 or not request_id:match("^[%x%-]+$") then
+            print("[TTC AP] Missing request ID.\n")
+            return
+        end
+
+        if response_exists(request_id) then
+            print("[TTC AP] Request already handled.\n")
+            return
+        end
 
         if action ~= "GRANT_BUILDING" then
             print("[TTC AP] Invalid action.\n")
@@ -186,10 +218,11 @@ RegisterKeyBind(Key.F7, function()
         print("[TTC AP] Item ID: " .. tostring(item_id) .. "\n")
         print("[TTC AP] Building: " .. tostring(building) .. "\n")
         print("[TTC AP] Campaign ID: " .. tostring(campaign_id) .. "\n")
+        print("[TTC AP] Request ID: " .. request_id .. "\n")
 
         ExecuteInGameThread(function()
             if not verify_campaign(campaign_id) then
-                send_response("CAMPAIGN_MISMATCH")
+                send_response("CAMPAIGN_MISMATCH", request_id)
                 return
             end
 
@@ -197,14 +230,14 @@ RegisterKeyBind(Key.F7, function()
 
             if not manager or not manager:isCurrentlyInLevel() then
                 print("[TTC AP] No active town loaded.\n")
-                send_response("NO_ACTIVE_TOWN")
+                send_response("NO_ACTIVE_TOWN", request_id)
                 return
             end
 
             print("[TTC AP] Runtime safety checks passed.\n")
 
             local result = apply_building_reward(building, campaign_id)
-            send_response(result)
+            send_response(result, request_id)
         end)
     else
         print("[TTC AP] No message found.\n")
