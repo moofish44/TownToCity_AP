@@ -84,13 +84,20 @@ local function send_response(message)
     return true
 end
 
-local function inspect_building_reward(building_id)
+local function apply_building_reward(building_id, campaign_id)
     local manager = get_active_manager()
     local building = find_building(building_id)
 
     if not manager or not building then
-        print("[TTC AP] Manager or building not found.\n")
         return "LOOKUP_FAILED"
+    end
+
+    if not manager:isCurrentlyInLevel() then
+        return "NO_ACTIVE_TOWN"
+    end
+
+    if not verify_campaign(campaign_id) then
+        return "CAMPAIGN_MISMATCH"
     end
 
     local state = manager:getBuildingUnlockState(building)
@@ -98,10 +105,25 @@ local function inspect_building_reward(building_id)
     if state == 3 then
         print("[TTC AP] Reward already unlocked.\n")
         return "ALREADY_UNLOCKED"
-    else
-        print("[TTC AP] Reward requires unlock.\n")
-        return "UNLOCK_REQUIRED"
     end
+
+    if state ~= 0 then
+        return "UNEXPECTED_BUILDING_STATE"
+    end
+
+    print("[TTC AP] Applying building reward.\n")
+
+    manager:setBuildingUnlockStateInCampaign(building, 3)
+
+    local new_state = manager:getBuildingUnlockState(building)
+
+    if new_state == 3 then
+        print("[TTC AP] Building successfully unlocked!\n")
+        return "UNLOCKED"
+    end
+
+
+    return "UNLOCK_FAILED"
 end
 
 RegisterKeyBind(Key.F6, function()
@@ -181,7 +203,7 @@ RegisterKeyBind(Key.F7, function()
 
             print("[TTC AP] Runtime safety checks passed.\n")
 
-            local result = inspect_building_reward(building)
+            local result = apply_building_reward(building, campaign_id)
             send_response(result)
         end)
     else
